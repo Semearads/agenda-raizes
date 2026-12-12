@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><script src="https://myhub.ia.br/canvas-vendor/tailwind.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agenda Raízes da Beleza</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #fdf2f8; color: #374151; }
+    
+    /* LOGIN */
+    .login-screen { position: fixed; inset: 0; background: linear-gradient(135deg, #ec4899 0%, #be185d 100%); display: flex; align-items: center; justify-content: center; z-index: 999; }
+    .login-card { background: #fff; border-radius: 1.5rem; padding: 2.5rem; width: 90%; max-width: 400px; box-shadow: 0 25px 50px rgba(0,0,0,.25); }
+    .login-card h1 { text-align: center; color: #be185d; font-size: 1.5rem; margin-bottom: .5rem; }
+    .login-card p { text-align: center; color: #6b7280; font-size: .85rem; margin-bottom: 2rem; }
+    .login-card label { display: block; font-size: .75rem; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; margin-bottom: .35rem; }
+    .login-card input { width: 100%; padding: .75rem 1rem; border-radius: .8rem; border: 1.5px solid #f1d4e0; font-size: .95rem; outline: none; margin-bottom: 1rem; transition: border .15s; }
+    .login-card input:focus { border-color: #ec4899; box-shadow: 0 0 0 3px rgba(236,72,153,.12); }
+    .login-btn { width: 100%; padding: .85rem; border-radius: .8rem; background: linear-gradient(135deg, #ec4899, #be185d); color: #fff; font-size: 1rem; font-weight: 700; border: none; cursor: pointer; transition: opacity .15s; }
+    .login-btn:hover { opacity: .9; }
+    .login-error { background: #fee2e2; color: #b91c1c; padding: .75rem; border-radius: .6rem; font-size: .85rem; text-align: center; margin-bottom: 1rem; display: none; }
+
+    /* APP */
+    .app { display: none; min-height: 100vh; }
+    .app.active { display: flex; }
+    
+    /* SIDEBAR */
+    .sidebar { width: 240px; background: linear-gradient(180deg, #ec4899 0%, #be185d 100%); color: #fff; padding: 1.5rem; display: flex; flex-direction: column; position: fixed; height: 100vh; overflow-y: auto; }
+    .sidebar-header { display: flex; align-items: center; gap: .75rem; margin-bottom: 2rem; }
+    .sidebar-header .logo { width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,.2); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+    .sidebar-header h2 { font-size: 1.1rem; font-weight: 800; }
+    .sidebar-header small { font-size: .7rem; opacity: .8; }
+    .sidebar nav { flex: 1; display: flex; flex-direction: column; gap: .25rem; }
+    .sidebar nav button { display: flex; align-items: center; gap: .75rem; padding: .7rem 1rem; border-radius: .75rem; border: none; background: transparent; color: #fff; font-size: .9rem; cursor: pointer; text-align: left; transition: background .15s; }
+    .sidebar nav button:hover { background: rgba(255,255,255,.15); }
+    .sidebar nav button.active { background: rgba(255,255,255,.25); font-weight: 700; }
+    .sidebar-footer { margin-top: auto; }
+    .sync-status { background: rgba(255,255,255,.15); border-radius: 1rem; padding: .75rem; font-size: .75rem; margin-bottom: .75rem; }
+    .sync-status .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: .4rem; }
+    .sync-status .dot.online { background: #22c55e; }
+    .sync-status .dot.offline { background: #ef4444; }
+    .sync-status .dot.syncing { background: #f59e0b; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+    .logout-btn { width: 100%; padding: .7rem; border-radius: .75rem; border: 1.5px solid rgba(255,255,255,.3); background: transparent; color: #fff; font-weight: 700; cursor: pointer; transition: background .15s; }
+    .logout-btn:hover { background: rgba(255,255,255,.15); }
+
+    /* MAIN */
+    .main { flex: 1; margin-left: 240px; min-height: 100vh; }
+    .topbar { background: #fff; padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 1px 3px rgba(0,0,0,.06); position: sticky; top: 0; z-index: 10; }
+    .topbar h1 { font-size: 1.3rem; font-weight: 800; color: #1f2937; }
+    .topbar-actions { display: flex; gap: .5rem; align-items: center; }
+    .btn-sync { padding: .5rem 1rem; border-radius: .6rem; background: #ecfdf5; color: #059669; border: 1.5px solid #a7f3d0; font-weight: 700; font-size: .85rem; cursor: pointer; display: flex; align-items: center; gap: .4rem; }
+    .btn-sync:hover { background: #d1fae5; }
+    .btn-primary { padding: .5rem 1.2rem; border-radius: .6rem; background: linear-gradient(135deg, #ec4899, #be185d); color: #fff; border: none; font-weight: 700; font-size: .85rem; cursor: pointer; }
+    .btn-primary:hover { opacity: .9; }
+    .content { padding: 1.5rem; }
+
+    /* CARDS */
+    .card { background: #fff; border-radius: 1rem; padding: 1.25rem; box-shadow: 0 2px 8px rgba(0,0,0,.04); margin-bottom: 1rem; }
+    .card h3 { font-size: 1rem; font-weight: 700; color: #1f2937; margin-bottom: 1rem; }
+
+    /* GRID */
+    .grid-2 { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
+
+    /* FORM */
+    .form-group { margin-bottom: .75rem; }
+    .form-group label { display: block; font-size: .7rem; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; margin-bottom: .3rem; }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; padding: .6rem .8rem; border-radius: .6rem; border: 1.5px solid #f1d4e0; font-size: .9rem; outline: none; }
+    .form-group input:focus, .form-group select:focus { border-color: #ec4899; box-shadow: 0 0 0 3px rgba(236,72,153,.1); }
+    .btn-submit { width: 100%; padding: .75rem; border-radius: .6rem; background: linear-gradient(135deg, #ec4899, #be185d); color: #fff; font-weight: 700; border: none; cursor: pointer; font-size: .9rem; }
+    .btn-submit:hover { opacity: .9; }
+
+    /* SALON CARD */
+    .salon-card { background: #fff; border-radius: 1rem; padding: 1rem; border: 1.5px solid #fce7f3; transition: box-shadow .15s; }
+    .salon-card:hover { box-shadow: 0 4px 12px rgba(236,72,153,.1); }
+    .salon-card .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: .5rem; }
+    .salon-card .name { font-weight: 800; font-size: .95rem; color: #1f2937; }
+    .salon-card .badge { background: #fce7f3; color: #be185d; font-size: .7rem; font-weight: 700; padding: .2rem .6rem; border-radius: 999px; }
+    .salon-card .info { font-size: .8rem; color: #6b7280; margin-bottom: .5rem; }
+    .salon-card .stats { display: flex; justify-content: space-between; font-size: .8rem; margin-bottom: .75rem; }
+    .salon-card .stats .revenue { color: #059669; font-weight: 700; }
+    .salon-card .actions { display: flex; gap: .5rem; }
+    .salon-card .actions button { flex: 1; padding: .4rem; border-radius: .5rem; border: 1px solid #f1d4e0; background: #fff; font-size: .75rem; font-weight: 600; cursor: pointer; }
+    .salon-card .actions .btn-edit { color: #ec4899; }
+    .salon-card .actions .btn-del { color: #ef4444; }
+
+    /* TABLE */
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-size: .7rem; font-weight: 700; color: #9ca3af; text-transform: uppercase; padding: .75rem .5rem; border-bottom: 2px solid #f3f4f6; }
+    td { padding: .75rem .5rem; border-bottom: 1px solid #f9fafb; font-size: .85rem; }
+    tr:hover td { background: #fdf2f8; }
+
+    /* BADGE STATUS */
+    .status { display: inline-flex; align-items: center; gap: .3rem; font-size: .7rem; font-weight: 700; padding: .2rem .6rem; border-radius: 999px; }
+    .status-confirmado { background: #dcfce7; color: #15803d; }
+    .status-pendente { background: #fef3c7; color: #b45309; }
+    .status-concluido { background: #dbeafe; color: #1d4ed8; }
+    .status-cancelado { background: #fee2e2; color: #b91c1c; }
+
+    /* MODAL */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 100; }
+    .modal-overlay.active { display: flex; }
+    .modal { background: #fff; border-radius: 1.25rem; padding: 1.5rem; width: 90%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+    .modal h3 { font-size: 1.1rem; font-weight: 800; margin-bottom: 1rem; }
+    .modal-close { float: right; background: none; border: none; font-size: 1.2rem; cursor: pointer; color: #6b7280; }
+
+    /* TOAST */
+    .toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: #1f2937; color: #fff; padding: .75rem 1.25rem; border-radius: .75rem; font-size: .85rem; z-index: 200; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+    .toast.show { display: block; animation: slideUp .3s ease; }
+    @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    /* DASHBOARD */
+    .stat-card { background: #fff; border-radius: 1rem; padding: 1.25rem; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+    .stat-card .label { font-size: .7rem; font-weight: 700; color: #9ca3af; text-transform: uppercase; }
+    .stat-card .value { font-size: 1.8rem; font-weight: 800; color: #1f2937; margin-top: .25rem; }
+    .stat-card .icon { font-size: 2rem; }
+
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); transition: transform .3s; z-index: 50; }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <h1>🌸 Raízes da Beleza</h1>
+    <p>Gestão de Agendamentos</p>
+    <div id="loginError" class="login-error"></div>
+    <label>Email</label>
+    <input id="loginEmail" type="email" placeholder="seu@email.com" value="acesso@raizes.com" />
+    <label>Senha</label>
+    <input id="loginPassword" type="password" placeholder="••••••••" value="apollo85" />
+    <button class="login-btn" onclick="doLogin()">Entrar</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">🌸</div>
+      <div>
+        <h2>RAÍZES</h2>
+        <small>Gestão de Agendamentos</small>
+      </div>
+    </div>
+    <nav>
+      <button data-view="dashboard" class="active" onclick="showView('dashboard')">📊 Dashboard</button>
+      <button data-view="agenda" onclick="showView('agenda')">📅 Agenda</button>
+      <button data-view="agendamentos" onclick="showView('agendamentos')">📋 Agendamentos</button>
+      <button data-view="clientes" onclick="showView('clientes')">👩 Clientes</button>
+      <button data-view="servicos" onclick="showView('servicos')">💅 Serviços</button>
+      <button data-view="saloes" onclick="showView('saloes')">🏢 Salões</button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sync-status" id="syncStatus">
+        <span class="dot offline" id="syncDot"></span>
+        <span id="syncText">Verificando...</span>
+      </div>
+      <button class="logout-btn" onclick="doLogout()">🚪 Sair</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <h1 id="viewTitle">Dashboard</h1>
+      <div class="topbar-actions">
+        <button class="btn-sync" onclick="manualSync()">🔄 Sincronizar</button>
+        <button class="btn-primary" onclick="openNewAppt()">+ Novo Agendamento</button>
+      </div>
+    </div>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<!-- MODAL AGENDAMENTO -->
+<div class="modal-overlay" id="modalAppt">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modalAppt')">✕</button>
+    <h3 id="modalApptTitle">Novo Agendamento</h3>
+    <form onsubmit="saveAppt(event)">
+      <input type="hidden" id="apptId" />
+      <div class="form-group">
+        <label>Cliente *</label>
+        <input id="apptClient" list="clientList" required placeholder="Nome da cliente" />
+        <datalist id="clientList"></datalist>
+      </div>
+      <div class="form-group">
+        <label>Serviços * (separe por vírgula)</label>
+        <input id="apptServices" required placeholder="Ex: Corte, Escova" />
+      </div>
+      <div class="form-group">
+        <label>Salão / Profissional *</label>
+        <select id="apptSaloon" required></select>
+      </div>
+      <div class="form-group">
+        <label>Data *</label>
+        <input id="apptDate" type="date" required />
+      </div>
+      <div class="form-group">
+        <label>Hora *</label>
+        <input id="apptTime" type="time" required />
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="apptStatus">
+          <option value="confirmado">Confirmado</option>
+          <option value="pendente">Pendente</option>
+          <option value="concluido">Concluído</option>
+          <option value="cancelado">Cancelado</option>
+        </select>
+      </div>
+      <button type="submit" class="btn-submit">Salvar</button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL CLIENTE -->
+<div class="modal-overlay" id="modalClient">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modalClient')">✕</button>
+    <h3 id="modalClientTitle">Novo Cliente</h3>
+    <form onsubmit="saveClient(event)">
+      <input type="hidden" id="clientId" />
+      <div class="form-group"><label>Nome *</label><input id="clientName" required /></div>
+      <div class="form-group"><label>WhatsApp</label><input id="clientPhone" placeholder="(11) 99999-0000" /></div>
+      <div class="form-group"><label>Cidade</label><input id="clientCity" /></div>
+      <button type="submit" class="btn-submit">Salvar</button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL SERVIÇO -->
+<div class="modal-overlay" id="modalService">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modalService')">✕</button>
+    <h3 id="modalServiceTitle">Novo Serviço</h3>
+    <form onsubmit="saveService(event)">
+      <input type="hidden" id="serviceId" />
+      <div class="form-group"><label>Nome *</label><input id="serviceName" required /></div>
+      <div class="form-group"><label>Preço (R$) *</label><input id="servicePrice" type="number" step="0.01" required /></div>
+      <div class="form-group"><label>Duração (min)</label><input id="serviceDuration" type="number" value="60" /></div>
+      <button type="submit" class="btn-submit">Salvar</button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL SALÃO -->
+<div class="modal-overlay" id="modalSaloon">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modalSaloon')">✕</button>
+    <h3 id="modalSaloonTitle">Novo Salão</h3>
+    <form onsubmit="saveSaloon(event)">
+      <input type="hidden" id="saloonId" />
+      <div class="form-group"><label>Nome do Salão *</label><input id="saloonName" required placeholder="Ex: Raízes da Beleza" /></div>
+      <div class="form-group"><label>Nome da Profissional *</label><input id="saloonProf" required placeholder="Ex: Mariana" /></div>
+      <div class="form-group"><label>Cidade</label><input id="saloonCity" placeholder="Cidade" /></div>
+      <button type="submit" class="btn-submit">Salvar</button>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== CONFIGURAÇÃO SUPABASE ====================
+const SUPABASE_URL = 'https://rjyrd1mddngqpsicdsh.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_hP3_0m-Qm2kntC1LX7Kdiw_1FsGv9o6';
+
+let supabase = null;
+try {
+  supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+} catch(e) {
+  console.error('Erro ao criar cliente Supabase:', e);
+}
+
+// ==================== ESTADO ====================
+let data = { saloons: [], services: [], clients: [], appointments: [] };
+let currentView = 'dashboard';
+let editingId = null;
+
+const STORAGE_KEY = 'raizes_data_v2';
+const AUTH_KEY = 'raizes_auth';
+
+// ==================== LOGIN ====================
+function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  
+  if (email === 'acesso@raizes.com' && pass === 'apollo85') {
+    localStorage.setItem(AUTH_KEY, '1');
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('app').classList.add('active');
+    initApp();
+  } else {
+    errEl.textContent = 'Email ou senha incorretos';
+    errEl.style.display = 'block';
+  }
+}
+
+function doLogout() {
+  localStorage.removeItem(AUTH_KEY);
+  location.reload();
+}
+
+// Auto-login se já autenticado
+if (localStorage.getItem(AUTH_KEY) === '1') {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('app').classList.add('active');
+  setTimeout(initApp, 100);
+}
+
+// ==================== INICIALIZAÇÃO ====================
+async function initApp() {
+  await loadFromSupabase();
+  showView('dashboard');
+  checkOnlineStatus();
+  window.addEventListener('online', () => { checkOnlineStatus(); manualSync(); });
+  window.addEventListener('offline', checkOnlineStatus);
+}
+
+// ==================== SUPABASE ====================
+async function loadFromSupabase() {
+  updateSyncStatus('syncing', 'Conectando ao Supabase...');
+  
+  if (!supabase) {
+    loadFromLocal();
+    updateSyncStatus('offline', 'Supabase indisponível');
+    return;
+  }
+
+  try {
+    // Buscar dados de todas as tabelas
+    const [saloonsRes, servicesRes, clientsRes, apptsRes] = await Promise.all([
+      supabase.from('saloes').select('*'),
+      supabase.from('servicos').select('*'),
+      supabase.from('clientes').select('*'),
+      supabase.from('agendamentos').select('*')
+    ]);
+
+    let hasData = false;
+    
+    if (saloonsRes.data && saloonsRes.data.length > 0) {
+      data.saloons = saloonsRes.data;
+      hasData = true;
+    }
+    if (servicesRes.data && servicesRes.data.length > 0) {
+      data.services = servicesRes.data;
+      hasData = true;
+    }
+    if (clientsRes.data && clientsRes.data.length > 0) {
+      data.clients = clientsRes.data;
+      hasData = true;
+    }
+    if (apptsRes.data && apptsRes.data.length > 0) {
+      data.appointments = apptsRes.data;
+      hasData = true;
+    }
+
+    if (hasData) {
+      saveToLocal();
+      updateSyncStatus('online', 'Sincronizado na nuvem');
+    } else {
+      // Sem dados no Supabase, carrega do local ou usa padrão
+      loadFromLocal();
+      updateSyncStatus('online', 'Conectado (sem dados na nuvem)');
+    }
+  } catch (e) {
+    console.error('Erro ao buscar do Supabase:', e);
+    loadFromLocal();
+    updateSyncStatus('offline', 'Erro na conexão');
+  }
+}
+
+async function syncToSupabase() {
+  if (!supabase || !navigator.onLine) return;
+  
+  updateSyncStatus('syncing', 'Sincronizando...');
+  
+  try {
+    // Upsert em todas as tabelas
+    await Promise.all([
+      supabase.from('saloes').upsert(data.saloons, { onConflict: 'id' }),
+      supabase.from('servicos').upsert(data.services, { onConflict: 'id' }),
+      supabase.from('clientes').upsert(data.clients, { onConflict: 'id' }),
+      supabase.from('agendamentos').upsert(data.appointments, { onConflict: 'id' })
+    ]);
+    updateSyncStatus('online', 'Sincronizado na nuvem');
+  } catch (e) {
+    console.error('Erro ao sincronizar:', e);
+    updateSyncStatus('offline', 'Erro ao sincronizar');
+  }
+}
+
+function loadFromLocal() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      data = { ...data, ...parsed };
+    } else {
+      useDefaultData();
+    }
+  } catch (e) {
+    useDefaultData();
+  }
+}
+
+function saveToLocal() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function useDefaultData() {
+  const today = new Date();
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const addDays = (n) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + n);
+  
+  data = {
+    saloons: [
+      { id: 1, name: 'Raízes da Beleza', professional: 'Laura ou Marcelo', city: 'Santo André' },
+      { id: 2, name: 'Espaço Raimunda Rodrigues', professional: 'Raimunda Rodrigues', city: 'Luziânia, Goiás' },
+    ],
+    services: [
+      { id: 1, name: 'Corte Feminino', price: 80, duration: 60 },
+      { id: 2, name: 'Escova', price: 50, duration: 40 },
+      { id: 3, name: 'Manicure + Pedicure', price: 65, duration: 60 },
+      { id: 4, name: 'Coloração', price: 180, duration: 120 },
+    ],
+    clients: [
+      { id: 1, name: 'Maria Silva', phone: '(11) 98888-0001', city: 'Santo André' },
+      { id: 2, name: 'Ana Souza', phone: '(11) 97777-0002', city: 'São Paulo' },
+    ],
+    appointments: [
+      { id: 1, clientId: 1, serviceIds: [1, 2], saloonId: 1, date: iso(today), time: '10:00', status: 'confirmado' },
+      { id: 2, clientId: 2, serviceIds: [3], saloonId: 1, date: iso(addDays(1)), time: '14:00', status: 'pendente' },
+    ]
+  };
+  saveToLocal();
+}
+
+// ==================== STATUS ====================
+function updateSyncStatus(state, text) {
+  const dot = document.getElementById('syncDot');
+  const txt = document.getElementById('syncText');
+  dot.className = 'dot ' + state;
+  txt.textContent = text;
+}
+
+function checkOnlineStatus() {
+  if (!navigator.onLine) {
+    updateSyncStatus('offline', 'Offline - dados salvos localmente');
+  } else if (supabase) {
+    updateSyncStatus('online', 'Sincronizado na nuvem');
+  }
+}
+
+async function manualSync() {
+  if (!navigator.onLine) {
+    toast('⚠️ Sem internet. Dados salvos localmente.');
+    return;
+  }
+  await syncToSupabase();
+  toast('✅ Sincronizado!');
+}
+
+// ==================== NAVEGAÇÃO ====================
+function showView(view) {
+  currentView = view;
+  const titles = { dashboard: 'Dashboard', agenda: 'Agenda', agendamentos: 'Agendamentos', clientes: 'Clientes', servicos: 'Serviços', saloes: 'Salões' };
+  document.getElementById('viewTitle').textContent = titles[view] || view;
+  document.querySelectorAll('.sidebar nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  renderView();
+}
+
+function renderView() {
+  const el = document.getElementById('content');
+  if (currentView === 'dashboard') renderDashboard(el);
+  else if (currentView === 'agenda') renderAgenda(el);
+  else if (currentView === 'agendamentos') renderAgendamentos(el);
+  else if (currentView === 'clientes') renderClientes(el);
+  else if (currentView === 'servicos') renderServicos(el);
+  else if (currentView === 'saloes') renderSaloes(el);
+}
+
+// ==================== HELPERS ====================
+const money = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const uid = () => Date.now() + Math.floor(Math.random() * 1000);
+const fmtDate = (s) => { const d = new Date(s + 'T00:00:00'); return d.toLocaleDateString('pt-BR'); };
+const fmtLong = (s) => { const d = new Date(s + 'T00:00:00'); return d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }); };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); editingId = null; }
+
+// ==================== DASHBOARD ====================
+function renderDashboard(el) {
+  const t = today();
+  const todayAppts = data.appointments.filter(a => a.date === t && a.status !== 'cancelado');
+  const monthAppts = data.appointments.filter(a => { const d = new Date(a.date + 'T00:00:00'); const now = new Date(); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); });
+  const revenue = monthAppts.filter(a => a.status === 'concluido').reduce((s, a) => s + calcTotal(a), 0);
+  
+  el.innerHTML = `
+    <div class="grid-4" style="margin-bottom:1rem">
+      <div class="stat-card"><div class="label">Clientes</div><div class="value">${data.clients.length}</div></div>
+      <div class="stat-card"><div class="label">Hoje</div><div class="value">${todayAppts.length}</div></div>
+      <div class="stat-card"><div class="label">Receita do mês</div><div class="value" style="color:#059669">${money(revenue)}</div></div>
+      <div class="stat-card"><div class="label">Salões</div><div class="value">${data.saloons.length}</div></div>
+    </div>
+    <div class="card">
+      <h3>📅 Agenda de Hoje</h3>
+      ${todayAppts.length ? todayAppts.sort((a,b) => a.time.localeCompare(b.time)).map(a => {
+        const cl = data.clients.find(c => c.id === a.clientId);
+        const sl = data.saloons.find(s => s.id === a.saloonId);
+        return `<div style="display:flex;align-items:center;gap:1rem;padding:.75rem;border-radius:.75rem;background:#fdf2f8;margin-bottom:.5rem">
+          <div style="font-weight:800;color:#be185d;min-width:50px">${a.time}</div>
+          <div style="flex:1"><div style="font-weight:700">${cl?.name || '—'}</div><div style="font-size:.8rem;color:#6b7280">${sl?.name || '—'} · ${sl?.professional || ''}</div></div>
+          <span class="status status-${a.status}">${a.status}</span>
+        </div>`;
+      }).join('') : '<p style="color:#9ca3af;text-align:center;padding:2rem">Nenhum agendamento hoje</p>'}
+    </div>
+  `;
+}
+
+// ==================== AGENDA ====================
+let calYear = new Date().getFullYear(), calMonth = new Date().getMonth(), selectedDay = today();
+
+function renderAgenda(el) {
+  const first = new Date(calYear, calMonth, 1);
+  const startDow = first.getDay();
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const prevDays = new Date(calYear, calMonth, 0).getDate();
+  const monthLabel = first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  
+  let cells = [];
+  for (let i = startDow - 1; i >= 0; i--) cells.push({ day: prevDays - i, cur: false });
+  for (let d = 1; d <= daysInMonth; d++) cells.push({ day: d, cur: true });
+  const rem = (7 - cells.length % 7) % 7;
+  for (let d = 1; d <= rem; d++) cells.push({ day: d, cur: false });
+  
+  const dayAppts = data.appointments.filter(a => a.date === selectedDay).sort((a,b) => a.time.localeCompare(b.time));
+  
+  el.innerHTML = `
+    <div class="grid-2">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+          <h3 style="margin:0;text-transform:capitalize">${monthLabel}</h3>
+          <div style="display:flex;gap:.5rem">
+            <button onclick="changeMonth(-1)" style="padding:.3rem .6rem;border-radius:.5rem;border:1px solid #f1d4e0;background:#fff;cursor:pointer">‹</button>
+            <button onclick="goToday()" style="padding:.3rem .6rem;border-radius:.5rem;border:1px solid #f1d4e0;background:#fff;cursor:pointer;font-size:.75rem">Hoje</button>
+            <button onclick="changeMonth(1)" style="padding:.3rem .6rem;border-radius:.5rem;border:1px solid #f1d4e0;background:#fff;cursor:pointer">›</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:.7rem;font-weight:700;color:#9ca3af;margin-bottom:.5rem">
+          <div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px">
+          ${cells.map(c => {
+            const d = new Date(calYear, calMonth, c.day);
+            if (!c.cur) d.setMonth(d.getMonth() + (c.day > 15 ? -1 : 1));
+            const str = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+            const isToday = str === today();
+            const isSelected = str === selectedDay;
+            const count = data.appointments.filter(a => a.date === str).length;
+            return `<button onclick="selectDay('${str}')" style="padding:.5rem;border-radius:.5rem;border:1.5px solid ${isSelected ? '#ec4899' : isToday ? '#f9a8d4' : '#f3f4f6'};background:${isSelected ? '#fdf2f8' : '#fff'};cursor:pointer;font-size:.85rem;font-weight:${isToday ? '800' : '600'};color:${isToday ? '#be185d' : '#374151'};position:relative">
+              ${c.day}${count ? `<span style="position:absolute;bottom:2px;right:4px;font-size:.6rem;background:#ec4899;color:#fff;border-radius:50%;width:14px;height:14px;display:flex;align-items:center;justify-content:center">${count}</span>` : ''}
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+      <div class="card">
+        <h3>${fmtLong(selectedDay)}</h3>
+        ${dayAppts.length ? dayAppts.map(a => {
+          const cl = data.clients.find(c => c.id === a.clientId);
+          const sl = data.saloons.find(s => s.id === a.saloonId);
+          return `<div style="padding:.75rem;border-radius:.75rem;background:#fdf2f8;margin-bottom:.5rem">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div><strong>${a.time}</strong> — ${cl?.name || '—'}</div>
+              <span class="status status-${a.status}">${a.status}</span>
+            </div>
+            <div style="font-size:.8rem;color:#6b7280;margin-top:.25rem">${sl?.name || '—'} · ${sl?.professional || ''}</div>
+            <div style="display:flex;gap:.5rem;margin-top:.5rem">
+              <button onclick="editAppt(${a.id})" style="padding:.3rem .6rem;border-radius:.5rem;border:1px solid #f1d4e0;background:#fff;font-size:.75rem;cursor:pointer">✏️ Editar</button>
+              <button onclick="deleteAppt(${a.id})" style="padding:.3rem .6rem;border-radius:.5rem;border:1px solid #fee2e2;background:#fff;color:#ef4444;font-size:.75rem;cursor:pointer">🗑 Excluir</button>
+            </div>
+          </div>`;
+        }).join('') : '<p style="color:#9ca3af;text-align:center;padding:2rem">Nenhum agendamento</p>'}
+      </div>
+    </div>
+  `;
+}
+
+function selectDay(str) { selectedDay = str; renderView(); }
+function changeMonth(d) { calMonth += d; if (calMonth < 0) { calMonth = 11; calYear--; } if (calMonth > 11) { calMonth = 0; calYear++; } renderView(); }
+function goToday() { const d = new Date(); calYear = d.getFullYear(); calMonth = d.getMonth(); selectedDay = today(); renderView(); }
+
+// ==================== AGENDAMENTOS ====================
+function renderAgendamentos(el) {
+  const sorted = [...data.appointments].sort((a,b) => (b.date + b.time).localeCompare(a.date + a.time));
+  el.innerHTML = `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+        <h3 style="margin:0">Todos os Agendamentos (${sorted.length})</h3>
+        <button class="btn-primary" onclick="openNewAppt()">+ Novo</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Data</th><th>Hora</th><th>Cliente</th><th>Serviços</th><th>Salão</th><th>Valor</th><th>Status</th><th>Ações</th></tr></thead>
+          <tbody>
+            ${sorted.map(a => {
+              const cl = data.clients.find(c => c.id === a.clientId);
+              const sl = data.saloons.find(s => s.id === a.saloonId);
+              const svcs = (a.serviceIds || []).map(id => data.services.find(s => s.id === id)?.name).filter(Boolean).join(', ');
+              return `<tr>
+                <td>${fmtDate(a.date)}</td>
+                <td>${a.time}</td>
+                <td><strong>${cl?.name || '—'}</strong></td>
+                <td>${svcs || '—'}</td>
+                <td>${sl?.name || '—'}</td>
+                <td><strong>${money(calcTotal(a))}</strong></td>
+                <td><span class="status status-${a.status}">${a.status}</span></td>
+                <td>
+                  <button onclick="editAppt(${a.id})" style="padding:.25rem .5rem;border-radius:.4rem;border:1px solid #f1d4e0;background:#fff;cursor:pointer;font-size:.75rem">✏️</button>
+                  <button onclick="deleteAppt(${a.id})" style="padding:.25rem .5rem;border-radius:.4rem;border:1px solid #fee2e2;background:#fff;color:#ef4444;cursor:pointer;font-size:.75rem">🗑</button>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+// ==================== CLIENTES ====================
+function renderClientes(el) {
+  const sorted = [...data.clients].sort((a,b) => a.name.localeCompare(b.name));
+  el.innerHTML = `
+    <div class="grid-2">
+      <div class="card">
+        <h3>Novo Cliente</h3>
+        <form onsubmit="saveClient(event)">
+          <div class="form-group"><label>Nome *</label><input id="cName" required /></div>
+          <div class="form-group"><label>WhatsApp</label><input id="cPhone" /></div>
+          <div class="form-group"><label>Cidade</label><input id="cCity" /></div>
+          <button type="submit" class="btn-submit">Cadastrar</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3>Clientes (${data.clients.length})</h3>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Nome</th><th>WhatsApp</th><th>Cidade</th><th>Agend.</th><th>Ações</th></tr></thead>
+            <tbody>
+              ${sorted.map(c => {
+                const count = data.appointments.filter(a => a.clientId === c.id).length;
+                return `<tr>
+                  <td><strong>${c.name}</strong></td>
+                  <td>${c.phone || '—'}</td>
+                  <td>${c.city || '—'}</td>
+                  <td><span class="badge" style="background:#fce7f3;color:#be185d;padding:.15rem .5rem;border-radius:999px;font-size:.7rem;font-weight:700">${count}</span></td>
+                  <td>
+                    <button onclick="editClient(${c.id})" style="padding:.25rem .5rem;border-radius:.4rem;border:1px solid #f1d4e0;background:#fff;cursor:pointer;font-size:.75rem">✏️</button>
+                    <button onclick="deleteClient(${c.id})" style="padding:.25rem .5rem;border-radius:.4rem;border:1px solid #fee2e2;background:#fff;color:#ef4444;cursor:pointer;font-size:.75rem">🗑</button>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ==================== SERVIÇOS ====================
+function renderServicos(el) {
+  el.innerHTML = `
+    <div class="grid-2">
+      <div class="card">
+        <h3>Novo Serviço</h3>
+        <form onsubmit="saveService(event)">
+          <div class="form-group"><label>Nome *</label><input id="sName" required /></div>
+          <div class="form-group"><label>Preço (R$) *</label><input id="sPrice" type="number" step="0.01" required /></div>
+          <div class="form-group"><label>Duração (min)</label><input id="sDur" type="number" value="60" /></div>
+          <button type="submit" class="btn-submit">Cadastrar</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3>Serviços (${data.services.length})</h3>
+        <div class="grid-3">
+          ${data.services.map(s => `
+            <div class="salon-card">
+              <div class="header"><div class="name">${s.name}</div></div>
+              <div class="info">⏱ ${s.duration || 60} min</div>
+              <div class="stats"><span></span><span class="revenue">${money(s.price)}</span></div>
+              <div class="actions">
+                <button class="btn-edit" onclick="editService(${s.id})">✏️ Editar</button>
+                <button class="btn-del" onclick="deleteService(${s.id})">🗑 Excluir</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ==================== SALÕES ====================
+function renderSaloes(el) {
+  el.innerHTML = `
+    <div class="grid-2">
+      <div class="card">
+        <h3>Novo Salão</h3>
+        <form onsubmit="saveSaloon(event)">
+          <div class="form-group"><label>Nome do Salão *</label><input id="lName" required placeholder="Ex: Raízes da Beleza" /></div>
+          <div class="form-group"><label>Nome da Profissional *</label><input id="lProf" required placeholder="Ex: Mariana" /></div>
+          <div class="form-group"><label>Cidade</label><input id="lCity" placeholder="Cidade" /></div>
+          <button type="submit" class="btn-submit">Cadastrar Salão</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3>Salões (${data.saloons.length})</h3>
+        <div class="grid-3">
+          ${data.saloons.map(s => {
+            const qty = data.appointments.filter(a => a.saloonId === s.id).length;
+            const rev = data.appointments.filter(a => a.saloonId === s.id && a.status === 'concluido').reduce((sum, a) => sum + calcTotal(a), 0);
+            return `
+            <div class="salon-card">
+              <div class="header">
+                <div class="name">${s.name.toUpperCase()}</div>
+                <div class="badge">${qty}</div>
+              </div>
+              <div class="info">👩 ${s.professional || '—'} · 📍 ${s.city || '—'}</div>
+              <div class="stats">
+                <span>${qty} agend.</span>
+                <span class="revenue">${money(rev)}</span>
+              </div>
+              <div class="actions">
+                <button class="btn-edit" onclick="editSaloon(${s.id})">✏️ Editar</button>
+                <button class="btn-del" onclick="deleteSaloon(${s.id})">🗑 Excluir</button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ==================== CÁLCULOS ====================
+function calcTotal(a) {
+  const svcs = (a.serviceIds || []).map(id => data.services.find(s => s.id === id)).filter(Boolean);
+  return svcs.reduce((s, svc) => s + (svc.price || 0), 0);
+}
+
+// ==================== CRUD AGENDAMENTOS ====================
+function openNewAppt() {
+  editingId = null;
+  document.getElementById('modalApptTitle').textContent = 'Novo Agendamento';
+  document.getElementById('apptId').value = '';
+  document.getElementById('apptClient').value = '';
+  document.getElementById('apptServices').value = '';
+  document.getElementById('apptDate').value = today();
+  document.getElementById('apptTime').value = '09:00';
+  document.getElementById('apptStatus').value = 'confirmado';
+  populateSaloonSelect();
+  populateClientList();
+  openModal('modalAppt');
+}
+
+function editAppt(id) {
+  const a = data.appointments.find(x => x.id === id);
+  if (!a) return;
+  editingId = id;
+  document.getElementById('modalApptTitle').textContent = 'Editar Agendamento';
+  document.getElementById('apptId').value = a.id;
+  const cl = data.clients.find(c => c.id === a.clientId);
+  document.getElementById('apptClient').value = cl?.name || '';
+  const svcs = (a.serviceIds || []).map(id => data.services.find(s => s.id === id)?.name).filter(Boolean);
+  document.getElementById('apptServices').value = svcs.join(', ');
+  document.getElementById('apptDate').value = a.date;
+  document.getElementById('apptTime').value = a.time;
+  document.getElementById('apptStatus').value = a.status;
+  populateSaloonSelect(a.saloonId);
+  populateClientList();
+  openModal('modalAppt');
+}
+
+function populateSaloonSelect(selectedId) {
+  const sel = document.getElementById('apptSaloon');
+  sel.innerHTML = data.saloons.map(s => `<option value="${s.id}" ${s.id === selectedId ? 'selected' : ''}>${s.name} — ${s.professional || ''}</option>`).join('');
+}
+
+function populateClientList() {
+  document.getElementById('clientList').innerHTML = data.clients.map(c => `<option value="${c.name}">`).join('');
+}
+
+async function saveAppt(e) {
+  e.preventDefault();
+  const clientName = document.getElementById('apptClient').value.trim();
+  const svcNames = document.getElementById('apptServices').value.split(',').map(s => s.trim()).filter(Boolean);
+  const saloonId = parseInt(document.getElementById('apptSaloon').value);
+  const date = document.getElementById('apptDate').value;
+  const time = document.getElementById('apptTime').value;
+  const status = document.getElementById('apptStatus').value;
+
+  // Buscar ou criar cliente
+  let client = data.clients.find(c => c.name.toLowerCase() === clientName.toLowerCase());
+  if (!client) {
+    client = { id: uid(), name: clientName, phone: '', city: '' };
+    data.clients.push(client);
+  }
+
+  // Mapear serviços
+  const serviceIds = svcNames.map(name => {
+    let svc = data.services.find(s => s.name.toLowerCase() === name.toLowerCase());
+    if (!svc) {
+      svc = { id: uid(), name: name, price: 0, duration: 60 };
+      data.services.push(svc);
+    }
+    return svc.id;
+  });
+
+  if (editingId) {
+    const a = data.appointments.find(x => x.id === editingId);
+    if (a) { Object.assign(a, { clientId: client.id, serviceIds, saloonId, date, time, status }); }
+  } else {
+    data.appointments.push({ id: uid(), clientId: client.id, serviceIds, saloonId, date, time, status });
+  }
+
+  saveToLocal();
+  await syncToSupabase();
+  closeModal('modalAppt');
+  renderView();
+  toast('✅ Agendamento salvo!');
+}
+
+async function deleteAppt(id) {
+  if (!confirm('Excluir este agendamento?')) return;
+  data.appointments = data.appointments.filter(a => a.id !== id);
+  saveToLocal();
+  await syncToSupabase();
+  renderView();
+  toast('🗑 Agendamento excluído');
+}
+
+// ==================== CRUD CLIENTES ====================
+async function saveClient(e) {
+  e.preventDefault();
+  const name = document.getElementById('cName')?.value?.trim() || document.getElementById('clientName')?.value?.trim();
+  const phone = document.getElementById('cPhone')?.value?.trim() || '';
+  const city = document.getElementById('cCity')?.value?.trim() || '';
+  if (!name) return;
+
+  if (editingId) {
+    const c = data.clients.find(x => x.id === editingId);
+    if (c) Object.assign(c, { name, phone, city });
+  } else {
+    data.clients.push({ id: uid(), name, phone, city });
+  }
+
+  saveToLocal();
+  await syncToSupabase();
+  closeModal('modalClient');
+  renderView();
+  toast('✅ Cliente salvo!');
+  
+  // Limpar form
+  ['cName','cPhone','cCity','clientName'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+}
+
+function editClient(id) {
+  const c = data.clients.find(x => x.id === id);
+  if (!c) return;
+  editingId = id;
+  document.getElementById('modalClientTitle').textContent = 'Editar Cliente';
+  document.getElementById('clientId').value = c.id;
+  document.getElementById('clientName').value = c.name;
+  document.getElementById('clientPhone').value = c.phone || '';
+  document.getElementById('clientCity').value = c.city || '';
+  openModal('modalClient');
+}
+
+async function deleteClient(id) {
+  if (!confirm('Excluir este cliente?')) return;
+  data.clients = data.clients.filter(c => c.id !== id);
+  data.appointments = data.appointments.filter(a => a.clientId !== id);
+  saveToLocal();
+  await syncToSupabase();
+  renderView();
+  toast('🗑 Cliente excluído');
+}
+
+// ==================== CRUD SERVIÇOS ====================
+async function saveService(e) {
+  e.preventDefault();
+  const name = document.getElementById('sName')?.value?.trim() || document.getElementById('serviceName')?.value?.trim();
+  const price = parseFloat(document.getElementById('sPrice')?.value || document.getElementById('servicePrice')?.value || 0);
+  const duration = parseInt(document.getElementById('sDur')?.value || document.getElementById('serviceDuration')?.value || 60);
+  if (!name) return;
+
+  if (editingId) {
+    const s = data.services.find(x => x.id === editingId);
+    if (s) Object.assign(s, { name, price, duration });
+  } else {
+    data.services.push({ id: uid(), name, price, duration });
+  }
+
+  saveToLocal();
+  await syncToSupabase();
+  closeModal('modalService');
+  renderView();
+  toast('✅ Serviço salvo!');
+  
+  ['sName','sPrice','sDur','serviceName','servicePrice','serviceDuration'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+}
+
+function editService(id) {
+  const s = data.services.find(x => x.id === id);
+  if (!s) return;
+  editingId = id;
+  document.getElementById('modalServiceTitle').textContent = 'Editar Serviço';
+  document.getElementById('serviceId').value = s.id;
+  document.getElementById('serviceName').value = s.name;
+  document.getElementById('servicePrice').value = s.price;
+  document.getElementById('serviceDuration').value = s.duration || 60;
+  openModal('modalService');
+}
+
+async function deleteService(id) {
+  if (!confirm('Excluir este serviço?')) return;
+  data.services = data.services.filter(s => s.id !== id);
+  saveToLocal();
+  await syncToSupabase();
+  renderView();
+  toast('🗑 Serviço excluído');
+}
+
+// ==================== CRUD SALÕES ====================
+async function saveSaloon(e) {
+  e.preventDefault();
+  const name = document.getElementById('lName')?.value?.trim() || document.getElementById('saloonName')?.value?.trim();
+  const prof = document.getElementById('lProf')?.value?.trim() || document.getElementById('saloonProf')?.value?.trim();
+  const city = document.getElementById('lCity')?.value?.trim() || document.getElementById('saloonCity')?.value?.trim();
+  if (!name || !prof) return;
+
+  if (editingId) {
+    const s = data.saloons.find(x => x.id === editingId);
+    if (s) Object.assign(s, { name, professional: prof, city });
+  } else {
+    data.saloons.push({ id: uid(), name, professional: prof, city });
+  }
+
+  saveToLocal();
+  await syncToSupabase();
+  closeModal('modalSaloon');
+  renderView();
+  toast('✅ Salão salvo!');
+  
+  ['lName','lProf','lCity','saloonName','saloonProf','saloonCity'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+}
+
+function editSaloon(id) {
+  const s = data.saloons.find(x => x.id === id);
+  if (!s) return;
+  editingId = id;
+  document.getElementById('modalSaloonTitle').textContent = 'Editar Salão';
+  document.getElementById('saloonId').value = s.id;
+  document.getElementById('saloonName').value = s.name;
+  document.getElementById('saloonProf').value = s.professional || '';
+  document.getElementById('saloonCity').value = s.city || '';
+  openModal('modalSaloon');
+}
+
+async function deleteSaloon(id) {
+  if (!confirm('Excluir este salão?')) return;
+  data.saloons = data.saloons.filter(s => s.id !== id);
+  data.appointments = data.appointments.filter(a => a.saloonId !== id);
+  saveToLocal();
+  await syncToSupabase();
+  renderView();
+  toast('🗑 Salão excluído');
+}
+</script>
+</body>
+</html>
