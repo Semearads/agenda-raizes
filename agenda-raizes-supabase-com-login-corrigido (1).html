@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="https://myhub.ia.br/canvas-vendor/tailwind.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Agenda Raízes da Beleza</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #ec4899; border-radius: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 9999px; display: inline-block; }
+  .cal-cell { min-height: 72px; transition: all .15s ease; }
+  .cal-cell:hover { background: #fdf2f8; }
+  .fade-in { animation: fade .2s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px);} to { opacity: 1; transform: translateY(0);} }
+  .nav-item { transition: all .15s ease; }
+  .nav-item.active { background: rgba(255,255,255,.22); font-weight: 700; }
+  .nav-item:hover { background: rgba(255,255,255,.12); }
+  .save-pulse { animation: pulse 1.2s ease; }
+  @keyframes pulse { 0% { opacity: .4; } 50% { opacity: 1; } 100% { opacity: .7; } }
+  .input { width: 100%; padding: .65rem .9rem; border-radius: .8rem; border: 1px solid #f1d4e0; background: #fff; font-size: .9rem; outline: none; transition: border .15s; }
+  .input:focus { border-color: #ec4899; box-shadow: 0 0 0 3px rgba(236,72,153,.12); }
+  .label { display: block; font-size: .75rem; font-weight: 600; color: #6b7280; margin-bottom: .35rem; text-transform: uppercase; letter-spacing: .04em; }
+  .card { background: #fff; border-radius: 1.2rem; box-shadow: 0 4px 18px rgba(0,0,0,.06); padding: 1.25rem; }
+  .badge { display: inline-flex; align-items: center; gap: .35rem; font-size: .7rem; font-weight: 700; padding: .25rem .6rem; border-radius: 9999px; }
+  .svc-check { display: flex; align-items: center; gap: .6rem; padding: .55rem .75rem; border: 1px solid #f1d4e0; border-radius: .8rem; cursor: pointer; transition: all .12s; }
+  .svc-check:hover { background: #fdf2f8; }
+  .svc-check input { accent-color: #ec4899; width: 16px; height: 16px; cursor: pointer; }
+  .svc-check.checked { border-color: #ec4899; background: #fdf2f8; }
+  .svc-check .svc-name { font-weight: 600; font-size: .85rem; color: #374151; }
+  .svc-check .svc-price { font-size: .8rem; color: #6b7280; margin-left: auto; font-weight: 700; }
+  .btn-edit { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: .5rem; background: #fdf2f8; color: #db2777; font-size: .85rem; transition: all .12s; }
+  .btn-edit:hover { background: #fbcfe8; }
+  .login-bg { background: linear-gradient(135deg, #ec4899 0%, #be185d 50%, #831843 100%); }
+  .login-card { animation: slideUp .4s ease; }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(20px);} to { opacity: 1; transform: translateY(0);} }
+  .sync-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .sync-online { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+  .sync-offline { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+  .sync-syncing { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+</style>
+</head>
+<body class="min-h-screen bg-rose-50 text-gray-800 antialiased">
+
+<!-- Tela de Login -->
+<div id="loginScreen" class="fixed inset-0 login-bg flex items-center justify-center p-4 z-50">
+  <div class="login-card bg-white rounded-3xl shadow-2xl w-full max-w-md p-8">
+    <div class="text-center mb-6">
+      <div class="w-20 h-20 rounded-full bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center text-4xl mx-auto mb-3 shadow-lg">💇‍♀️</div>
+      <h1 class="text-2xl font-bold text-gray-900">Raízes da Beleza</h1>
+      <p class="text-sm text-gray-500 mt-1">Gestão de Agendamentos</p>
+    </div>
+    <form onsubmit="handleLogin(event)" class="space-y-4">
+      <div>
+        <label class="label">Email</label>
+        <input id="loginEmail" type="email" class="input" required placeholder="seu@email.com" value="acesso@raizes.com" />
+      </div>
+      <div>
+        <label class="label">Senha</label>
+        <input id="loginPassword" type="password" class="input" required placeholder="••••••••" value="apollo85" />
+      </div>
+      <div id="loginError" class="hidden bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl p-3"></div>
+      <button type="submit" id="loginBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 text-white font-bold shadow-lg shadow-pink-200 hover:brightness-105 transition flex items-center justify-center gap-2">
+        <span>Entrar</span>
+      </button>
+    </form>
+    <p class="text-xs text-gray-400 text-center mt-4">Conectado ao Supabase ☁️</p>
+  </div>
+</div>
+
+<!-- Overlay para sidebar mobile -->
+<div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-30 hidden md:hidden" onclick="toggleSidebar()"></div>
+
+<!-- Sidebar -->
+<aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-gradient-to-b from-pink-600 to-rose-600 text-white p-5 flex flex-col gap-6 shadow-2xl transform -translate-x-full md:translate-x-0 transition-transform duration-300">
+  <div class="flex items-center gap-3">
+    <div class="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center text-2xl">💇‍♀️</div>
+    <div>
+      <h1 class="text-lg font-bold leading-tight">RAÍZES</h1>
+      <p class="text-xs text-pink-100">Gestão de Agendamentos</p>
+    </div>
+  </div>
+  <nav class="flex flex-col gap-1 text-sm">
+    <button onclick="showView('dashboard')" data-nav="dashboard" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-left"><span>📊</span> Dashboard</button>
+    <button onclick="showView('agenda')" data-nav="agenda" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-left"><span>📅</span> Agenda</button>
+    <button onclick="showView('agendamentos')" data-nav="agendamentos" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-left"><span>📋</span> Agendamentos</button>
+    <button onclick="showView('clientes')" data-nav="clientes" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-left"><span>👩</span> Clientes</button>
+    <button onclick="showView('servicos')" data-nav="servicos" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-left"><span>💅</span> Serviços</button>
+    <button onclick="showView('saloes')" data-nav="saloes" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-left"><span>🏢</span> Salões</button>
+  </nav>
+  <div class="mt-auto space-y-3">
+    <div id="saveStatus" class="bg-white/15 rounded-2xl p-3 text-xs flex items-center gap-2">
+      <span id="syncDot" class="sync-dot sync-syncing"></span>
+      <div>
+        <p id="syncLabel" class="font-semibold text-white">Conectando...</p>
+        <p id="syncSub" class="text-pink-100/80 text-[11px]">Supabase</p>
+      </div>
+    </div>
+    <button onclick="handleLogout()" class="w-full px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-sm font-semibold flex items-center justify-center gap-2 transition">
+      <span>🚪</span> Sair
+    </button>
+  </div>
+</aside>
+
+<!-- Conteúdo principal -->
+<div class="flex-1 md:ml-64 min-h-screen flex flex-col">
+  <header class="bg-white/80 backdrop-blur sticky top-0 z-20 shadow-sm px-4 md:px-6 py-4 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <button class="md:hidden text-2xl w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center" onclick="toggleSidebar()">☰</button>
+      <h2 id="viewTitle" class="text-xl md:text-2xl font-bold text-gray-900">Dashboard</h2>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <button onclick="syncFromCloud()" id="btnSync" class="shrink-0 bg-emerald-100 hover:bg-emerald-200 text-emerald-700 font-semibold px-3 py-2.5 rounded-xl text-sm transition flex items-center gap-1.5">
+        <span>🔄</span><span class="hidden sm:inline">Sincronizar</span>
+      </button>
+      <button onclick="exportData()" class="shrink-0 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-3 py-2.5 rounded-xl text-sm transition flex items-center gap-1.5">
+        <span>📤</span><span class="hidden sm:inline">Exportar</span>
+      </button>
+      <button onclick="document.getElementById('importFileInput').click()" class="shrink-0 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-3 py-2.5 rounded-xl text-sm transition flex items-center gap-1.5">
+        <span>📥</span><span class="hidden sm:inline">Importar</span>
+      </button>
+      <button onclick="openApptModal()" class="shrink-0 bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 text-white font-semibold px-4 py-2.5 rounded-xl shadow-lg shadow-pink-200 text-sm transition">
+        + Novo Agendamento
+      </button>
+      <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="importData(this)" />
+    </div>
+  </header>
+  <main id="viewContainer" class="p-4 md:p-6 fade-in"></main>
+</div>
+
+<!-- Modal de Agendamento -->
+<div id="apptModal" class="hidden fixed inset-0 z-50 items-center justify-center p-4">
+  <div class="absolute inset-0 bg-black/55" onclick="closeApptModal()"></div>
+  <div class="relative bg-white rounded-3xl shadow-2xl w-full max-w-xl p-6 overflow-y-auto max-h-[90vh]">
+    <div class="flex items-center justify-between mb-5">
+      <h3 id="apptModalTitle" class="text-xl font-bold text-gray-900">Novo Agendamento</h3>
+      <button onclick="closeApptModal()" class="w-10 h-10 rounded-full bg-rose-100 hover:bg-rose-200 text-lg">✕</button>
+    </div>
+    <form onsubmit="saveAppt(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="md:col-span-2">
+        <label class="label">Cliente *</label>
+        <input id="selClientInput" class="input" list="clientsList" placeholder="Digite ou selecione a cliente..." autocomplete="off" oninput="onClientInput()" />
+        <datalist id="clientsList"></datalist>
+        <div id="newClientRow" class="hidden mt-2 rounded-xl border border-pink-200 bg-pink-50 p-3 space-y-2">
+          <p id="newClientMsg" class="text-xs font-semibold text-pink-600"></p>
+          <input id="newClientPhone" class="input" placeholder="WhatsApp (opcional)" />
+          <button type="button" onclick="confirmNewClient()" class="w-full px-3 py-2 rounded-lg bg-pink-600 text-white text-xs font-bold hover:bg-pink-700 transition">Cadastrar e usar</button>
+        </div>
+      </div>
+      <div class="md:col-span-2">
+        <label class="label">Serviços * (selecione um ou mais)</label>
+        <div id="svcChecklist" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto pr-1"></div>
+      </div>
+      <div>
+        <label class="label">Salão / Profissional *</label>
+        <select id="selSaloon" class="input"></select>
+      </div>
+      <div>
+        <label class="label">Data *</label>
+        <input id="inpDate" type="date" class="input" required />
+      </div>
+      <div>
+        <label class="label">Hora *</label>
+        <input id="inpTime" type="time" class="input" required />
+      </div>
+      <div>
+        <label class="label">Status</label>
+        <select id="selStatus" class="input">
+          <option value="confirmado">Confirmado</option>
+          <option value="pendente">Pendente</option>
+          <option value="concluido">Concluído</option>
+          <option value="cancelado">Cancelado</option>
+        </select>
+      </div>
+      <div class="md:col-span-2 bg-rose-50 rounded-2xl p-4 text-sm">
+        <p class="font-semibold text-gray-700">Resumo</p>
+        <div id="servicesPreviewList" class="text-xs text-gray-500 mt-1 space-y-0.5"></div>
+        <p id="pricePreview" class="text-2xl font-bold text-pink-600 mt-2">R$ 0,00</p>
+        <p id="durationPreview" class="text-xs text-gray-500 mt-1"></p>
+      </div>
+      <div class="md:col-span-2 flex gap-3 justify-end">
+        <button type="button" onclick="closeApptModal()" class="px-4 py-2.5 rounded-xl border border-gray-300 text-gray-600 hover:bg-gray-50 text-sm font-semibold">Cancelar</button>
+        <button type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 text-white font-semibold shadow-lg shadow-pink-200 text-sm hover:brightness-105">Salvar Agendamento</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="hidden fixed bottom-6 right-6 z-[60] bg-gray-900 text-white text-sm px-5 py-3 rounded-2xl shadow-2xl"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const SUPABASE_URL = 'https://rjyrdlmddnngqpsicdsh.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_hP3_0m-Qm2kntC1LX7Kdiw_1FsGv9o6';
+  const LOGIN_EMAIL = 'acesso@raizes.com';
+  const LOGIN_PASSWORD = 'apollo85';
+
+  let supabase = null;
+  try {
+    if (window.supabase && window.supabase.createClient) {
+      supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    }
+  } catch (e) { console.warn('Supabase não inicializado:', e); }
+
+  const pad = (n) => String(n).padStart(2, '0');
+  let uidCounter = 100;
+  const uid = () => ++uidCounter;
+  const today = new Date();
+  const ISODate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const money = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const formatLongDate = (str) => {
+    const d = new Date(str + 'T00:00:00');
+    return d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  };
+
+  let saloons = [], services = [], clients = [], appointments = [];
+  const getClient = (id) => clients.find(c => c.id === id);
+  const getService = (id) => services.find(s => s.id === id);
+  const getSaloon = (id) => saloons.find(s => s.id === id);
+
+  function getApptServices(a) {
+    if (a.serviceIds && a.serviceIds.length) return a.serviceIds.map(id => getService(id)).filter(Boolean);
+    if (a.serviceId) { const s = getService(a.serviceId); return s ? [s] : []; }
+    return [];
+  }
+  const apptTotal = (a) => getApptServices(a).reduce((sum, s) => sum + (s.price || 0), 0);
+  const apptDuration = (a) => getApptServices(a).reduce((sum, s) => sum + (s.duration || 0), 0);
+  const apptServicesNames = (a) => getApptServices(a).map(s => s.name).join(', ');
+
+  const statusColors = {
+    confirmado: { bg: '#dcfce7', txt: '#15803d', dot: '#22c55e', label: 'Confirmado' },
+    pendente: { bg: '#fef3c7', txt: '#b45309', dot: '#f59e0b', label: 'Pendente' },
+    concluido: { bg: '#dbeafe', txt: '#1d4ed8', dot: '#3b82f6', label: 'Concluído' },
+    cancelado: { bg: '#fee2e2', txt: '#b91c1c', dot: '#ef4444', label: 'Cancelado' },
+  };
+
+  const viewTitles = { dashboard: 'Dashboard', agenda: 'Agenda', agendamentos: 'Agendamentos', clientes: 'Clientes', servicos: 'Serviços', saloes: 'Salões' };
+  let currentView = 'dashboard';
+  let selectedDay = ISODate(today);
+  let calYear = today.getFullYear();
+  let calMonth = today.getMonth();
+  let editingApptId = null, editingClientId = null, editingServiceId = null, editingSaloonId = null;
+  let filterStatus = 'todos', filterSaloon = 'todos', searchQuery = '';
+
+  /* ---------- Mapeamento banco ↔ interno ---------- */
+  const mapSaloonFromDB = (s) => s ? { id: s.id, name: s.nome, professional: s.profissional, city: s.cidade } : null;
+  const mapServiceFromDB = (s) => s ? { id: s.id, name: s.nome, price: s['preço'], duration: s['duração'] } : null;
+  const mapClientFromDB = (c) => c ? { id: c.id, name: c.nome, phone: c.telefone, city: c.cidade } : null;
+  const mapApptFromDB = (a) => a ? { id: a.id, clientId: a.cliente_id, serviceIds: a['ids de serviço'] || [], saloonId: a.salao_id, date: a.dados, time: a.hora, status: a.status } : null;
+
+  const mapSaloonToDB = (s) => ({ id: s.id, nome: s.name, profissional: s.professional, cidade: s.city });
+  const mapServiceToDB = (s) => ({ id: s.id, nome: s.name, 'preço': s.price, 'duração': s.duration });
+  const mapClientToDB = (c) => ({ id: c.id, nome: c.name, telefone: c.phone, cidade: c.city });
+  const mapApptToDB = (a) => ({ id: a.id, cliente_id: a.clientId, 'ids de serviço': a.serviceIds, salao_id: a.saloonId, dados: a.date, hora: a.time, status: a.status });
+
+  /* ---------- Sincronização ---------- */
+  let syncState = 'syncing';
+  function setSyncState(state, label) {
+    syncState = state;
+    const dot = document.getElementById('syncDot');
+    const lbl = document.getElementById('syncLabel');
+    const sub = document.getElementById('syncSub');
+    if (!dot) return;
+    dot.className = 'sync-dot sync-' + state;
+    if (lbl) lbl.textContent = label || (state === 'online' ? 'Sincronizado na nuvem' : state === 'offline' ? 'Offline (salvo local)' : 'Sincronizando...');
+    if (sub) sub.textContent = 'Supabase';
+  }
+
+  async function syncFromCloud() {
+    if (!supabase) { setSyncState('offline', 'Supabase indisponível'); toast('⚠️ Supabase não carregou.'); return; }
+    setSyncState('syncing', 'Sincronizando...');
+    try {
+      const [s1, s2, s3, s4] = await Promise.all([
+        supabase.from('salões').select('*'),
+        supabase.from('serviços').select('*'),
+        supabase.from('clientes').select('*'),
+        supabase.from('agendamentos').select('*')
+      ]);
+      if (s1.error) throw s1.error;
+      saloons = (s1.data || []).map(mapSaloonFromDB);
+      services = (s2.data || []).map(mapServiceFromDB);
+      clients = (s3.data || []).map(mapClientFromDB);
+      appointments = (s4.data || []).map(mapApptFromDB);
+      uidCounter = Math.max(100, ...appointments.map(a => a.id || 0), ...clients.map(c => c.id || 0), ...services.map(s => s.id || 0), ...saloons.map(s => s.id || 0)) + 1;
+      saveDataSilent();
+      setSyncState('online', 'Sincronizado na nuvem');
+      renderCurrentView();
+      toast('✅ Dados sincronizados do Supabase!');
+    } catch (e) {
+      console.error('Erro ao sincronizar:', e);
+      setSyncState('offline', 'Erro ao sincronizar');
+      toast('❌ Erro ao buscar dados. Usando dados locais.');
+    }
+  }
+
+  async function pushToCloud(table, row) {
+    if (!supabase || syncState === 'offline') return;
+    try {
+      let dbRow = row;
+      if (table === 'salões') dbRow = mapSaloonToDB(row);
+      else if (table === 'serviços') dbRow = mapServiceToDB(row);
+      else if (table === 'clientes') dbRow = mapClientToDB(row);
+      else if (table === 'agendamentos') dbRow = mapApptToDB(row);
+      const { error } = await supabase.from(table).upsert(dbRow);
+      if (error) console.warn('Push falhou:', error);
+    } catch (e) { console.warn('Push error:', e); }
+  }
+
+  async function deleteFromCloud(table, id) {
+    if (!supabase || syncState === 'offline') return;
+    try { await supabase.from(table).delete().eq('id', id); } catch (e) {}
+  }
+
+  /* ---------- Persistência local ---------- */
+  function saveData() {
+    try {
+      localStorage.setItem('belezaHubData_v2', JSON.stringify({ uidCounter, saloons, services, clients, appointments }));
+    } catch (e) {}
+  }
+  function saveDataSilent() { saveData(); }
+
+  function loadData() {
+    const raw = localStorage.getItem('belezaHubData_v2');
+    if (raw) {
+      try {
+        const d = JSON.parse(raw);
+        saloons = d.saloons || []; services = d.services || []; clients = d.clients || []; appointments = d.appointments || [];
+        uidCounter = d.uidCounter || 100;
+      } catch (e) {}
+    }
+  }
+
+  /* ---------- Login ---------- */
+  window.handleLogin = function (e) {
+    e.preventDefault();
+    const email = document.getElementById('loginEmail').value.trim();
+    const pass = document.getElementById('loginPassword').value;
+    const errEl = document.getElementById('loginError');
+    const btn = document.getElementById('loginBtn');
+    if (email !== LOGIN_EMAIL || pass !== LOGIN_PASSWORD) {
+      errEl.textContent = 'Email ou senha incorretos.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    errEl.classList.add('hidden');
+    btn.innerHTML = '<span class="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span> Entrando...';
+    btn.disabled = true;
+    setTimeout(() => {
+      document.getElementById('loginScreen').classList.add('hidden');
+      loadData();
+      if (supabase) syncFromCloud();
+      else setSyncState('offline', 'Supabase indisponível');
+      renderCurrentView();
+    }, 500);
+  };
+
+  window.handleLogout = function () {
+    if (!confirm('Sair do sistema?')) return;
+    document.getElementById('loginScreen').classList.remove('hidden');
+    const btn = document.getElementById('loginBtn');
+    btn.innerHTML = '<span>Entrar</span>';
+    btn.disabled = false;
+  };
+
+  /* ---------- Navegação ---------- */
+  window.showView = function (name) {
+    currentView = name;
+    document.getElementById('viewTitle').textContent = viewTitles[name] || 'Dashboard';
+    document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === name));
+    renderCurrentView();
+    if (window.innerWidth < 768) toggleSidebar(false);
+  };
+
+  window.toggleSidebar = function (force) {
+    const sb = document.getElementById('sidebar');
+    const ov = document.getElementById('sidebarOverlay');
+    const show = typeof force === 'boolean' ? force : sb.classList.contains('-translate-x-full');
+    sb.classList.toggle('-translate-x-full', !show);
+    ov.classList.toggle('hidden', !show);
+  };
+
+  function renderCurrentView() {
+    const container = document.getElementById('viewContainer');
+    container.innerHTML = '';
+    if (currentView === 'dashboard') renderDashboard(container);
+    else if (currentView === 'agenda') renderAgenda(container);
+    else if (currentView === 'agendamentos') renderAgendamentos(container);
+    else if (currentView === 'clientes') renderClientes(container);
+    else if (currentView === 'servicos') renderServicos(container);
+    else if (currentView === 'saloes') renderSaloes(container);
+  }
+
+  const badge = (status) => {
+    const c = statusColors[status] || statusColors.confirmado;
+    return `<span class="badge" style="background:${c.bg};color:${c.txt}"><span class="dot" style="background:${c.dot}"></span>${c.label}</span>`;
+  };
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.add('hidden'), 3000);
+  }
+
+  /* ---------- Dashboard ---------- */
+  function renderDashboard(el) {
+    const todayStr = ISODate(today);
+    const todayAppts = appointments.filter(a => a.date === todayStr && a.status !== 'cancelado').sort((a, b) => a.time.localeCompare(b.time));
+    const monthAppts = appointments.filter(a => { const d = new Date(a.date + 'T00:00:00'); return d.getMonth() === today.getMonth() && d.getFullYear() === today.getFullYear(); });
+    const monthRevenue = monthAppts.filter(a => a.status === 'concluido').reduce((sum, a) => sum + apptTotal(a), 0);
+    const done = appointments.filter(a => a.status === 'concluido');
+    const completionRate = appointments.length ? Math.round((done.length / appointments.length) * 100) : 0;
+    const todayBySaloon = saloons.map(s => ({ saloon: s, list: appointments.filter(a => a.date === todayStr && a.saloonId === s.id && a.status !== 'cancelado').sort((a, b) => a.time.localeCompare(b.time)) })).filter(g => g.list.length > 0);
+
+    el.innerHTML = `
+      <div class="space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="card"><div class="flex items-center justify-between"><div><p class="text-xs font-semibold text-gray-400 uppercase">Clientes</p><p class="text-3xl font-bold text-gray-900 mt-1">${clients.length}</p></div><div class="w-12 h-12 rounded-2xl bg-pink-100 flex items-center justify-center text-2xl">👩</div></div></div>
+          <div class="card"><div class="flex items-center justify-between"><div><p class="text-xs font-semibold text-gray-400 uppercase">Hoje</p><p class="text-3xl font-bold text-gray-900 mt-1">${todayAppts.length}</p></div><div class="w-12 h-12 rounded-2xl bg-amber-100 flex items-center justify-center text-2xl">📅</div></div><p class="text-xs text-gray-400 mt-2">agendamentos ativos</p></div>
+          <div class="card"><div class="flex items-center justify-between"><div><p class="text-xs font-semibold text-gray-400 uppercase">Receita do mês</p><p class="text-2xl font-bold text-emerald-600 mt-1">${money(monthRevenue)}</p></div><div class="w-12 h-12 rounded-2xl bg-emerald-100 flex items-center justify-center text-2xl">💰</div></div><p class="text-xs text-gray-400 mt-2">apenas concluídos</p></div>
+          <div class="card"><div class="flex items-center justify-between"><div><p class="text-xs font-semibold text-gray-400 uppercase">Conclusão</p><p class="text-3xl font-bold text-blue-600 mt-1">${completionRate}%</p></div><div class="w-12 h-12 rounded-2xl bg-blue-100 flex items-center justify-center text-2xl">✅</div></div><p class="text-xs text-gray-400 mt-2">${done.length} de ${appointments.length} concluídos</p></div>
+        </div>
+        <div class="card">
+          <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
+            <div><h3 class="text-lg font-bold text-gray-800 capitalize">Agenda de Hoje — ${formatLongDate(todayStr)}</h3><p class="text-sm text-gray-400">Todos os agendamentos do dia, divididos por salão e profissional</p></div>
+            <span class="text-xs font-bold text-pink-600 bg-pink-100 px-3 py-1 rounded-full">${todayAppts.length} agendamento(s)</span>
+          </div>
+          ${todayBySaloon.length ? `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">${todayBySaloon.map(({ saloon, list }) => `<div class="rounded-2xl border border-rose-100 bg-rose-50/40 p-4"><div class="flex items-start justify-between mb-3"><div class="min-w-0"><p class="font-bold text-gray-800 truncate">${saloon.name}</p><p class="text-xs text-gray-500">👩‍💼 ${saloon.professional || '—'} · 📍 ${saloon.city || '—'}</p></div><span class="badge bg-pink-100 text-pink-700 shrink-0">${list.length}</span></div><div class="space-y-2">${list.map(a => { const cl = getClient(a.clientId); const svcs = getApptServices(a); return `<div class="flex items-center gap-3 bg-white rounded-xl p-2.5 shadow-sm"><div class="w-12 h-11 rounded-lg bg-pink-50 flex flex-col items-center justify-center shrink-0"><span class="text-[10px] font-bold text-pink-600">${a.time}</span></div><div class="min-w-0 flex-1"><p class="font-semibold text-sm text-gray-800 truncate">${cl ? cl.name : '—'}</p><p class="text-xs text-gray-500 truncate">${svcs.map(s => s.name).join(' + ') || '—'}</p><p class="text-[11px] font-semibold text-pink-600">${money(apptTotal(a))}</p></div>${badge(a.status)}</div>`}).join('')}</div></div>`).join('')}</div>` : '<div class="text-center py-12 text-gray-400"><p class="text-4xl mb-3">📭</p><p class="font-semibold">Nenhum agendamento para hoje.</p></div>'}
+        </div>
+      </div>`;
+  }
+
+  /* ---------- Agenda (Calendário) ---------- */
+  function renderAgenda(el) {
+    const first = new Date(calYear, calMonth, 1);
+    const startDow = first.getDay();
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const prevDaysInMonth = new Date(calYear, calMonth, 0).getDate();
+    let cells = [];
+    for (let i = startDow - 1; i >= 0; i--) cells.push({ day: prevDaysInMonth - i, type: 'prev' });
+    for (let d = 1; d <= daysInMonth; d++) cells.push({ day: d, type: 'cur' });
+    const remaining = (7 - (cells.length % 7)) % 7;
+    for (let d = 1; d <= remaining; d++) cells.push({ day: d, type: 'next' });
+    const rows = [];
+    for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
+    const monthLabel = new Date(calYear, calMonth, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const dayAppts = appointments.filter(a => a.date === selectedDay).sort((a, b) => a.time.localeCompare(b.time));
+    const dotsHTML = (dateStr) => {
+      const list = appointments.filter(a => a.date === dateStr);
+      if (!list.length) return '';
+      const shown = list.slice(0, 3);
+      const extra = list.length - shown.length;
+      return `<div class="flex flex-wrap gap-1 mt-1.5">${shown.map(a => `<span class="dot" style="background:${statusColors[a.status].dot}"></span>`).join('')}${extra > 0 ? `<span class="text-[10px] text-gray-400 font-semibold">+${extra}</span>` : ''}</div>`;
+    };
+    el.innerHTML = `
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        <div class="card xl:col-span-2">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="text-lg font-bold text-gray-800 capitalize">${monthLabel}</h3>
+            <div class="flex gap-2">
+              <button onclick="moveMonth(-1)" class="w-9 h-9 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-600 font-bold">‹</button>
+              <button onclick="gotoToday()" class="px-3 h-9 rounded-xl bg-rose-100 hover:bg-rose-200 text-xs font-bold text-rose-600">Hoje</button>
+              <button onclick="moveMonth(1)" class="w-9 h-9 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-600 font-bold">›</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-7 gap-1 text-center text-xs font-bold text-gray-400 uppercase mb-2">${['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(d => `<div class="py-2">${d}</div>`).join('')}</div>
+          <div class="grid grid-cols-7 gap-1">${rows.flat().map(c => {
+            const d = new Date(calYear, calMonth, c.day);
+            if (c.type === 'prev') d.setMonth(d.getMonth() - 1);
+            if (c.type === 'next') d.setMonth(d.getMonth() + 1);
+            const str = ISODate(d);
+            const isCur = c.type === 'cur';
+            const isToday = str === ISODate(today);
+            const isSelected = str === selectedDay;
+            return `<button onclick="selectDay('${str}', ${c.type !== 'cur'})" class="cal-cell rounded-xl border p-2 text-left ${isCur ? 'bg-white hover:shadow-md' : 'bg-rose-50/40 opacity-50'} ${isSelected ? 'ring-2 ring-pink-500 bg-pink-50' : ''} ${isToday ? 'border-pink-400' : 'border-rose-100'}"><span class="text-sm font-semibold ${isToday ? 'text-pink-600' : 'text-gray-700'}">${c.day}</span>${dotsHTML(str)}</button>`;
+          }).join('')}</div>
+        </div>
+        <div class="card">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-gray-800 capitalize">${formatLongDate(selectedDay)}</h3>
+            <button onclick="openApptModal('${selectedDay}')" class="text-xs font-bold text-pink-600 hover:text-pink-700">+ Agendar</button>
+          </div>
+          ${dayAppts.length ? `<div class="space-y-3">${dayAppts.map(a => { const svcs = getApptServices(a); const cl = getClient(a.clientId); const sl = getSaloon(a.saloonId); return `<div class="p-4 rounded-2xl border border-rose-100 bg-rose-50/50"><div class="flex items-start justify-between gap-2"><div><p class="font-bold text-gray-800">${a.time} — ${cl ? cl.name : '—'}</p><p class="text-sm text-gray-500 mt-0.5">${svcs.map(s => s.name).join(' + ') || '—'}</p><p class="text-xs text-gray-400">${sl ? `${sl.name} · ${sl.professional || ''} · ${sl.city || ''}` : '—'} · ${money(apptTotal(a))}</p></div>${badge(a.status)}</div><div class="flex gap-2 mt-3 flex-wrap"><button onclick="editAppt(${a.id})" class="text-xs font-bold py-2 px-3 rounded-xl bg-pink-100 text-pink-600 hover:bg-pink-200">✏️ Editar</button>${a.status === 'concluido' ? '' : `<button onclick="setApptStatus(${a.id},'concluido')" class="text-xs font-bold py-2 px-3 rounded-xl bg-emerald-100 text-emerald-700 hover:bg-emerald-200">✓ Concluir</button><button onclick="setApptStatus(${a.id},'cancelado')" class="text-xs font-bold py-2 px-3 rounded-xl bg-red-100 text-red-600 hover:bg-red-200">✕ Cancelar</button>`}<button onclick="deleteAppt(${a.id})" class="text-xs font-bold py-2 px-3 rounded-xl bg-gray-100 text-gray-500 hover:bg-gray-200">🗑</button></div></div>`}).join('')}</div>` : '<p class="text-sm text-gray-400">Nenhum agendamento neste dia.</p>'}
+        </div>
+      </div>`;
+  }
+
+  window.selectDay = function (str, changeMonth) {
+    selectedDay = str;
+    if (changeMonth) { const d = new Date(str + 'T00:00:00'); calYear = d.getFullYear(); calMonth = d.getMonth(); }
+    renderCurrentView();
+  };
+  window.moveMonth = function (delta) {
+    calMonth += delta;
+    if (calMonth < 0) { calMonth = 11; calYear--; }
+    if (calMonth > 11) { calMonth = 0; calYear++; }
+    const lastDay = new Date(calYear, calMonth + 1, 0).getDate();
+    const curDay = Math.min(parseInt(selectedDay.slice(8)), lastDay);
+    selectedDay = `${calYear}-${pad(calMonth + 1)}-${pad(curDay)}`;
+    renderCurrentView();
+  };
+  window.gotoToday = function () { calYear = today.getFullYear(); calMonth = today.getMonth(); selectedDay = ISODate(today); renderCurrentView(); };
+
+  /* ---------- Agendamentos ---------- */
+  function renderAgendamentos(el) {
+    const sorted = [...appointments].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+    const filtered = sorted.filter(a => {
+      const okStatus = filterStatus === 'todos' || a.status === filterStatus;
+      const okSaloon = filterSaloon === 'todos' || a.saloonId === parseInt(filterSaloon);
+      const okSearch = !searchQuery || (getClient(a.clientId)?.name || '').toLowerCase().includes(searchQuery.toLowerCase());
+      return okStatus && okSaloon && okSearch;
+    });
+    el.innerHTML = `
+      <div class="card">
+        <div class="flex flex-col md:flex-row md:items-center gap-3 mb-5">
+          <div class="relative flex-1"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔍</span><input value="${searchQuery}" oninput="onSearchAppts(this.value)" placeholder="Buscar cliente..." class="input pl-9" /></div>
+          <select onchange="onFilterStatus(this.value)" class="input md:w-44"><option value="todos" ${filterStatus === 'todos' ? 'selected' : ''}>Todos status</option>${Object.keys(statusColors).map(s => `<option value="${s}" ${filterStatus === s ? 'selected' : ''}>${statusColors[s].label}</option>`).join('')}</select>
+          <select onchange="onFilterSaloon(this.value)" class="input md:w-48"><option value="todos" ${filterSaloon === 'todos' ? 'selected' : ''}>Todos salões</option>${saloons.map(s => `<option value="${s.id}" ${filterSaloon == s.id ? 'selected' : ''}>${s.name}</option>`).join('')}</select>
+        </div>
+        <div class="overflow-x-auto"><table class="w-full text-sm min-w-[820px]">
+          <thead><tr class="text-left text-xs text-gray-400 uppercase border-b border-rose-100"><th class="py-3 pr-3">Data</th><th class="py-3 pr-3">Hora</th><th class="py-3 pr-3">Cliente</th><th class="py-3 pr-3">Serviços</th><th class="py-3 pr-3">Salão / Profissional</th><th class="py-3 pr-3">Valor</th><th class="py-3 pr-3">Status</th><th class="py-3">Ações</th></tr></thead>
+          <tbody>${filtered.length ? filtered.map(a => `<tr class="border-b border-rose-50 hover:bg-rose-50/50"><td class="py-3 pr-3 font-medium">${a.date.split('-').reverse().join('/')}</td><td class="py-3 pr-3">${a.time}</td><td class="py-3 pr-3 font-semibold text-gray-800">${getClient(a.clientId)?.name || '—'}</td><td class="py-3 pr-3 text-gray-600">${apptServicesNames(a) || '—'}</td><td class="py-3 pr-3 text-gray-600">${(s => s ? `${s.name} · ${s.professional || ''}` : '—')(getSaloon(a.saloonId))}</td><td class="py-3 pr-3 font-semibold">${money(apptTotal(a))}</td><td class="py-3 pr-3">${badge(a.status)}</td><td class="py-3"><div class="flex gap-1.5"><button onclick="editAppt(${a.id})" title="Editar" class="btn-edit">✏️</button>${a.status !== 'concluido' ? `<button onclick="setApptStatus(${a.id},'concluido')" title="Concluir" class="w-8 h-8 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-sm">✓</button>` : ''}${a.status !== 'cancelado' ? `<button onclick="setApptStatus(${a.id},'cancelado')" title="Cancelar" class="w-8 h-8 rounded-lg bg-red-100 hover:bg-red-200 text-sm">✕</button>` : ''}<button onclick="deleteAppt(${a.id})" title="Excluir" class="w-8 h-8 rounded-lg bg-gray-100 hover:bg-gray-200 text-sm">🗑</button></div></td></tr>`).join('') : `<tr><td colspan="8" class="py-10 text-center text-gray-400">Nenhum agendamento encontrado.</td></tr>`}</tbody>
+        </table></div>
+      </div>`;
+  }
+  window.onSearchAppts = function (v) { searchQuery = v; renderCurrentView(); };
+  window.onFilterStatus = function (v) { filterStatus = v; renderCurrentView(); };
+  window.onFilterSaloon = function (v) { filterSaloon = v; renderCurrentView(); };
+
+  /* ---------- Clientes ---------- */
+  function sortedClients() { return [...clients].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')); }
+  function renderClientes(el) {
+    el.innerHTML = `
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="card h-fit"><h3 class="font-bold text-gray-800 mb-4">Novo Cliente</h3><form onsubmit="addClient(event)" class="space-y-3"><div><label class="label">Nome *</label><input id="cName" class="input" required placeholder="Nome completo" /></div><div><label class="label">WhatsApp</label><input id="cPhone" class="input" placeholder="(11) 99999-0000" /></div><div><label class="label">Cidade</label><input id="cCity" class="input" placeholder="Cidade" /></div><button id="btnSaveClient" class="w-full px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 text-white font-semibold shadow-lg shadow-pink-200 text-sm hover:brightness-105">Cadastrar Cliente</button><button type="button" id="btnCancelClientEdit" onclick="cancelClientEdit()" class="w-full hidden px-4 py-2.5 rounded-xl border border-gray-300 text-gray-600 hover:bg-gray-50 text-sm font-semibold">Cancelar edição</button></form></div>
+        <div class="card lg:col-span-2"><h3 class="font-bold text-gray-800 mb-4">Clientes (${clients.length})</h3><div class="overflow-x-auto"><table class="w-full text-sm min-w-[520px]"><thead><tr class="text-left text-xs text-gray-400 uppercase border-b border-rose-100"><th class="py-3 pr-3">Nome</th><th class="py-3 pr-3">WhatsApp</th><th class="py-3 pr-3">Cidade</th><th class="py-3 pr-3">Agend.</th><th class="py-3">Ações</th></tr></thead><tbody>${sortedClients().map(c => `<tr class="border-b border-rose-50 hover:bg-rose-50/50"><td class="py-3 pr-3 font-semibold text-gray-800">${c.name}</td><td class="py-3 pr-3 text-gray-600">${c.phone || '—'}</td><td class="py-3 pr-3 text-gray-600">${c.city || '—'}</td><td class="py-3 pr-3"><span class="badge bg-pink-100 text-pink-700">${appointments.filter(a => a.clientId === c.id).length}</span></td><td class="py-3"><div class="flex gap-1.5"><button onclick="editClient(${c.id})" title="Editar" class="btn-edit">✏️</button><button onclick="deleteClient(${c.id})" title="Excluir" class="w-8 h-8 rounded-lg bg-gray-100 hover:bg-red-100 hover:text-red-600 text-sm">🗑</button></div></td></tr>`).join('')}</tbody></table></div></div>
+      </div>`;
+  }
+  window.addClient = function (e) {
+    e.preventDefault();
+    const name = document.getElementById('cName').value.trim();
+    if (!name) return toast('Informe o nome.');
+    const phone = document.getElementById('cPhone').value.trim();
+    const city = document.getElementById('cCity').value.trim();
+    if (editingClientId) {
+      const c = getClient(editingClientId);
+      if (c) { c.name = name; c.phone = phone; c.city = city; pushToCloud('clientes', c); }
+      editingClientId = null; resetClientForm(); saveData(); renderCurrentView(); toast('✅ Cliente atualizado!');
+    } else {
+      const newC = { id: uid(), name, phone, city };
+      clients.push(newC); pushToCloud('clientes', newC); resetClientForm(); saveData(); renderCurrentView(); toast('✅ Cliente cadastrado!');
+    }
+  };
+  window.editClient = function (id) {
+    const c = getClient(id); if (!c) return;
+    editingClientId = id;
+    document.getElementById('cName').value = c.name; document.getElementById('cPhone').value = c.phone || ''; document.getElementById('cCity').value = c.city || '';
+    document.getElementById('btnSaveClient').textContent = 'Salvar Alterações'; document.getElementById('btnCancelClientEdit').classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  window.cancelClientEdit = function () { editingClientId = null; resetClientForm(); toast('Edição cancelada.'); };
+  function resetClientForm() { document.getElementById('cName').value = ''; document.getElementById('cPhone').value = ''; document.getElementById('cCity').value = ''; document.getElementById('btnSaveClient').textContent = 'Cadastrar Cliente'; document.getElementById('btnCancelClientEdit').classList.add('hidden'); }
+  window.deleteClient = function (id) {
+    const c = getClient(id); if (!c) return;
+    if (!confirm(`Remover "${c.name}"?`)) return;
+    clients = clients.filter(x => x.id !== id); appointments = appointments.filter(a => a.clientId !== id);
+    deleteFromCloud('clientes', id); saveData(); renderCurrentView(); toast(`Cliente "${c.name}" removido.`);
+  };
+
+  /* ---------- Serviços ---------- */
+  function renderServicos(el) {
+    el.innerHTML = `
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="card h-fit"><h3 class="font-bold text-gray-800 mb-4">Novo Serviço</h3><form onsubmit="addService(event)" class="space-y-3"><div><label class="label">Nome *</label><input id="sName" class="input" required placeholder="Ex: Corte Feminino" /></div><div><label class="label">Preço (R$) *</label><input id="sPrice" type="number" step="0.01" min="0" class="input" required placeholder="80" /></div><div><label class="label">Duração (min)</label><input id="sDuration" type="number" min="0" class="input" placeholder="60" /></div><button id="btnSaveService" class="w-full px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 text-white font-semibold shadow-lg shadow-pink-200 text-sm hover:brightness-105">Cadastrar Serviço</button><button type="button" id="btnCancelServiceEdit" onclick="cancelServiceEdit()" class="w-full hidden px-4 py-2.5 rounded-xl border border-gray-300 text-gray-600 hover:bg-gray-50 text-sm font-semibold">Cancelar edição</button></form></div>
+        <div class="card lg:col-span-2"><h3 class="font-bold text-gray-800 mb-4">Serviços (${services.length})</h3><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${services.map(s => `<div class="flex items-center justify-between p-4 rounded-2xl border border-rose-100 bg-rose-50/50"><div><p class="font-semibold text-gray-800">${s.name}</p><p class="text-xs text-gray-400">⏱ ${s.duration} min</p></div><div class="text-right"><p class="font-bold text-pink-600">${money(s.price)}</p><div class="mt-1 flex items-center justify-end gap-1"><button onclick="editService(${s.id})" class="text-xs text-gray-400 hover:text-pink-600">editar</button><span class="text-gray-300">·</span><button onclick="deleteService(${s.id})" class="text-xs text-gray-400 hover:text-red-500">excluir</button></div></div></div>`).join('')}</div></div>
+      </div>`;
+  }
+  window.addService = function (e) {
+    e.preventDefault();
+    const name = document.getElementById('sName').value.trim(); const price = parseFloat(document.getElementById('sPrice').value); const duration = parseInt(document.getElementById('sDuration').value) || 60;
+    if (!name || isNaN(price)) return toast('Preencha nome e preço.');
+    if (editingServiceId) {
+      const s = getService(editingServiceId); if (s) { s.name = name; s.price = price; s.duration = duration; pushToCloud('serviços', s); }
+      editingServiceId = null; resetServiceForm(); saveData(); renderCurrentView(); toast('✅ Serviço atualizado!');
+    } else {
+      const newS = { id: uid(), name, price, duration }; services.push(newS); pushToCloud('serviços', newS); resetServiceForm(); saveData(); renderCurrentView(); toast('✅ Serviço cadastrado!');
+    }
+  };
+  window.editService = function (id) { const s = getService(id); if (!s) return; editingServiceId = id; document.getElementById('sName').value = s.name; document.getElementById('sPrice').value = s.price; document.getElementById('sDuration').value = s.duration || ''; document.getElementById('btnSaveService').textContent = 'Salvar Alterações'; document.getElementById('btnCancelServiceEdit').classList.remove('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  window.cancelServiceEdit = function () { editingServiceId = null; resetServiceForm(); toast('Edição cancelada.'); };
+  function resetServiceForm() { document.getElementById('sName').value = ''; document.getElementById('sPrice').value = ''; document.getElementById('sDuration').value = ''; document.getElementById('btnSaveService').textContent = 'Cadastrar Serviço'; document.getElementById('btnCancelServiceEdit').classList.add('hidden'); }
+  window.deleteService = function (id) { const s = getService(id); if (!s) return; if (!confirm(`Remover "${s.name}"?`)) return; services = services.filter(x => x.id !== id); appointments = appointments.filter(a => !(a.serviceIds && a.serviceIds.includes(id)) && a.serviceId !== id); deleteFromCloud('serviços', id); saveData(); renderCurrentView(); toast(`Serviço "${s.name}" removido.`); };
+
+  /* ---------- Salões ---------- */
+  function renderSaloes(el) {
+    el.innerHTML = `
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="card h-fit"><h3 class="font-bold text-gray-800 mb-4">Novo Salão</h3><form onsubmit="addSaloon(event)" class="space-y-3"><div><label class="label">Nome do Salão *</label><input id="lName" class="input" required placeholder="Ex: Raízes da Beleza" /></div><div><label class="label">Nome da Profissional *</label><input id="lProf" class="input" required placeholder="Ex: Mariana" /></div><div><label class="label">Cidade</label><input id="lCity" class="input" placeholder="Cidade" /></div><button id="btnSaveSaloon" class="w-full px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 text-white font-semibold shadow-lg shadow-pink-200 text-sm hover:brightness-105">Cadastrar Salão</button><button type="button" id="btnCancelSaloonEdit" onclick="cancelSaloonEdit()" class="w-full hidden px-4 py-2.5 rounded-xl border border-gray-300 text-gray-600 hover:bg-gray-50 text-sm font-semibold">Cancelar edição</button></form></div>
+        <div class="card lg:col-span-2"><h3 class="font-bold text-gray-800 mb-4">Salões (${saloons.length})</h3><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${saloons.map(s => { const qty = appointments.filter(a => a.saloonId === s.id).length; const rev = appointments.filter(a => a.saloonId === s.id && a.status === 'concluido').reduce((sum, a) => sum + apptTotal(a), 0); return `<div class="p-4 rounded-2xl border border-rose-100 bg-rose-50/50 hover:shadow-md hover:border-pink-300 transition"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-semibold text-gray-800 truncate">${s.name}</p><p class="text-xs text-gray-500">👩‍💼 ${s.professional || '—'} · 📍 ${s.city || '—'}</p></div><span class="badge bg-pink-100 text-pink-700 shrink-0">${qty}</span></div><div class="mt-3 flex items-center justify-between text-xs"><span class="text-gray-400">${qty} agend.</span><span class="font-bold text-emerald-600">${money(rev)}</span></div><div class="mt-3 flex gap-2"><button onclick="editSaloon(${s.id})" class="text-xs font-bold py-1.5 px-3 rounded-lg bg-pink-100 text-pink-600 hover:bg-pink-200">✏️ Editar</button><button onclick="deleteSaloon(${s.id})" class="text-xs font-bold py-1.5 px-3 rounded-lg bg-red-100 text-red-600 hover:bg-red-200">🗑 Excluir</button></div></div>`; }).join('')}</div></div>
+      </div>`;
+  }
+  window.addSaloon = function (e) {
+    e.preventDefault();
+    const name = document.getElementById('lName').value.trim(); const prof = document.getElementById('lProf').value.trim(); const city = document.getElementById('lCity').value.trim();
+    if (!name || !prof) return toast('Informe nome e profissional.');
+    if (editingSaloonId) {
+      const s = getSaloon(editingSaloonId); if (s) { s.name = name; s.professional = prof; s.city = city; pushToCloud('salões', s); }
+      editingSaloonId = null; resetSaloonForm(); saveData(); renderCurrentView(); toast('✅ Salão atualizado!');
+    } else {
+      const newS = { id: uid(), name, professional: prof, city }; saloons.push(newS); pushToCloud('salões', newS); resetSaloonForm(); saveData(); renderCurrentView(); toast('✅ Salão cadastrado!');
+    }
+  };
+  window.editSaloon = function (id) { const s = getSaloon(id); if (!s) return; editingSaloonId = id; document.getElementById('lName').value = s.name; document.getElementById('lProf').value = s.professional || ''; document.getElementById('lCity').value = s.city || ''; document.getElementById('btnSaveSaloon').textContent = 'Salvar Alterações'; document.getElementById('btnCancelSaloonEdit').classList.remove('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  window.cancelSaloonEdit = function () { editingSaloonId = null; resetSaloonForm(); toast('Edição cancelada.'); };
+  function resetSaloonForm() { document.getElementById('lName').value = ''; document.getElementById('lProf').value = ''; document.getElementById('lCity').value = ''; document.getElementById('btnSaveSaloon').textContent = 'Cadastrar Salão'; document.getElementById('btnCancelSaloonEdit').classList.add('hidden'); }
+  window.deleteSaloon = function (id) { const s = getSaloon(id); if (!s) return; if (!confirm(`Remover "${s.name}"?`)) return; saloons = saloons.filter(x => x.id !== id); appointments = appointments.filter(a => a.saloonId !== id); deleteFromCloud('salões', id); saveData(); renderCurrentView(); toast(`Salão "${s.name}" removido.`); };
+
+  /* ---------- Modal Agendamento ---------- */
+  function renderClientListInput() { const dl = document.getElementById('clientsList'); if (dl) dl.innerHTML = sortedClients().map(c => `<option value="${c.name}"></option>`).join(''); }
+  window.onClientInput = function () {
+    const input = document.getElementById('selClientInput'); const row = document.getElementById('newClientRow'); if (!input || !row) return;
+    const name = input.value.trim(); const existing = clients.find(c => c.name.toLowerCase() === name.toLowerCase());
+    if (existing || !name) { row.classList.add('hidden'); return; }
+    document.getElementById('newClientMsg').textContent = `"${name}" ainda não está cadastrada. Cadastrar agora?`; document.getElementById('newClientPhone').value = ''; row.classList.remove('hidden');
+  };
+  window.confirmNewClient = function () {
+    const input = document.getElementById('selClientInput'); const name = input.value.trim(); if (!name) return toast('Digite o nome da cliente.');
+    const existing = clients.find(c => c.name.toLowerCase() === name.toLowerCase()); if (existing) { document.getElementById('newClientRow').classList.add('hidden'); toast('✅ Cliente já cadastrada!'); return; }
+    const phone = document.getElementById('newClientPhone').value.trim();
+    const newC = { id: uid(), name, phone, city: '' }; clients.push(newC); pushToCloud('clientes', newC); saveData(); renderClientListInput(); document.getElementById('newClientRow').classList.add('hidden'); toast('✅ Nova cliente cadastrada!');
+  };
+  function renderSvcChecklist(selectedIds = []) {
+    const el = document.getElementById('svcChecklist');
+    el.innerHTML = services.map(s => { const checked = selectedIds.includes(s.id); return `<label class="svc-check ${checked ? 'checked' : ''}"><input type="checkbox" value="${s.id}" ${checked ? 'checked' : ''} onchange="onSvcToggle(this)" /><span class="svc-name">${s.name}</span><span class="svc-price">${money(s.price)}</span></label>`; }).join('');
+  }
+  window.onSvcToggle = function (input) { input.parentElement.classList.toggle('checked', input.checked); renderServicesPreview(); };
+  function renderServicesPreview() {
+    const selected = Array.from(document.querySelectorAll('#svcChecklist input:checked')).map(i => parseInt(i.value));
+    const svcList = selected.map(id => getService(id)).filter(Boolean);
+    document.getElementById('servicesPreviewList').innerHTML = svcList.map(s => `<div>• ${s.name} — ${money(s.price)}</div>`).join('') || '<div>Nenhum serviço selecionado</div>';
+    const total = svcList.reduce((sum, s) => sum + (s.price || 0), 0);
+    const dur = svcList.reduce((sum, s) => sum + (s.duration || 0), 0);
+    document.getElementById('pricePreview').textContent = money(total);
+    const durText = dur >= 60 ? `${Math.floor(dur / 60)}h${dur % 60 ? ' ' + (dur % 60) + 'min' : ''}` : `${dur} min`;
+    document.getElementById('durationPreview').textContent = svcList.length ? `Duração estimada: ${durText}` : '';
+  }
+  function populateSaloonSelect(selectedId) { const sel = document.getElementById('selSaloon'); sel.innerHTML = saloons.map(s => `<option value="${s.id}">${s.name} — ${s.professional || ''}</option>`).join(''); if (selectedId) sel.value = String(selectedId); }
+  window.openApptModal = function (prefillDate) {
+    editingApptId = null; document.getElementById('apptModalTitle').textContent = 'Novo Agendamento'; document.getElementById('selClientInput').value = ''; document.getElementById('newClientPhone').value = ''; document.getElementById('newClientRow').classList.add('hidden');
+    document.getElementById('inpDate').value = prefillDate || ISODate(today); document.getElementById('inpTime').value = '09:00'; document.getElementById('selStatus').value = 'confirmado';
+    renderClientListInput(); renderSvcChecklist([]); populateSaloonSelect(); renderServicesPreview();
+    const modal = document.getElementById('apptModal'); modal.classList.remove('hidden'); modal.classList.add('flex');
+  };
+  window.closeApptModal = function () { const modal = document.getElementById('apptModal'); modal.classList.add('hidden'); modal.classList.remove('flex'); editingApptId = null; };
+  window.saveAppt = function (e) {
+    e.preventDefault();
+    const clientName = document.getElementById('selClientInput').value.trim(); if (!clientName) return toast('Selecione ou cadastre a cliente.');
+    let client = clients.find(c => c.name.toLowerCase() === clientName.toLowerCase());
+    if (!client) { const phone = document.getElementById('newClientPhone').value.trim(); client = { id: uid(), name: clientName, phone, city: '' }; clients.push(client); pushToCloud('clientes', client); }
+    const serviceIds = Array.from(document.querySelectorAll('#svcChecklist input:checked')).map(i => parseInt(i.value)); if (!serviceIds.length) return toast('Selecione ao menos um serviço.');
+    const saloonId = parseInt(document.getElementById('selSaloon').value); if (!saloonId) return toast('Selecione o salão / profissional.');
+    const date = document.getElementById('inpDate').value; const time = document.getElementById('inpTime').value; if (!date || !time) return toast('Informe data e hora.');
+    const status = document.getElementById('selStatus').value;
+    if (editingApptId) {
+      const a = appointments.find(x => x.id === editingApptId);
+      if (a) { a.clientId = client.id; a.serviceIds = serviceIds; a.saloonId = saloonId; a.date = date; a.time = time; a.status = status; pushToCloud('agendamentos', a); }
+    } else {
+      const newA = { id: uid(), clientId: client.id, serviceIds, saloonId, date, time, status }; appointments.push(newA); pushToCloud('agendamentos', newA);
+    }
+    saveData(); closeApptModal(); renderCurrentView(); toast(editingApptId ? '✅ Agendamento atualizado!' : '✅ Agendamento criado!');
+  };
+  window.editAppt = function (id) {
+    const a = appointments.find(x => x.id === id); if (!a) return; editingApptId = id;
+    document.getElementById('apptModalTitle').textContent = 'Editar Agendamento';
+    const cl = getClient(a.clientId); document.getElementById('selClientInput').value = cl ? cl.name : ''; document.getElementById('newClientPhone').value = cl ? (cl.phone || '') : ''; document.getElementById('newClientRow').classList.add('hidden');
+    document.getElementById('inpDate').value = a.date; document.getElementById('inpTime').value = a.time; document.getElementById('selStatus').value = a.status;
+    renderClientListInput(); renderSvcChecklist(a.serviceIds || (a.serviceId ? [a.serviceId] : [])); populateSaloonSelect(a.saloonId); renderServicesPreview();
+    const modal = document.getElementById('apptModal'); modal.classList.remove('hidden'); modal.classList.add('flex');
+  };
+  window.setApptStatus = function (id, status) { const a = appointments.find(x => x.id === id); if (!a) return; a.status = status; pushToCloud('agendamentos', a); saveData(); renderCurrentView(); toast(`Status atualizado.`); };
+  window.deleteAppt = function (id) {
+    const a = appointments.find(x => x.id === id); if (!a) return; const cl = getClient(a.clientId);
+    if (!confirm(`Excluir o agendamento de ${cl ? cl.name : 'cliente'}?`)) return;
+    appointments = appointments.filter(x => x.id !== id); deleteFromCloud('agendamentos', id); saveData(); renderCurrentView(); toast('🗑 Agendamento excluído.');
+  };
+
+  /* ---------- Exportar / Importar ---------- */
+  window.exportData = function () {
+    const payload = { versao: 2, exportadoEm: new Date().toISOString(), uidCounter, saloons, services, clients, appointments };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'dados-agenda-raizes.json'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    toast('📤 Dados exportados!');
+  };
+  window.importData = function (input) {
+    const file = input.files && input.files[0]; input.value = ''; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        const data = JSON.parse(e.target.result);
+        const merged = { saloons: data.saloons || data.saloes || [], services: data.services || data.servicos || [], clients: data.clients || data.clientes || [], appointments: data.appointments || data.agendamentos || [] };
+        if (!merged.saloons.length && !merged.services.length && !merged.clients.length && !merged.appointments.length) { toast('⚠️ Arquivo inválido.'); return; }
+        if (!confirm('Substituir dados atuais?')) return;
+        saloons = merged.saloons; services = merged.services; clients = merged.clients; appointments = merged.appointments; uidCounter = data.uidCounter || 100;
+        saveData(); renderCurrentView(); toast('✅ Importação concluída!');
+      } catch (err) { toast('❌ Arquivo inválido.'); }
+    };
+    reader.readAsText(file);
+  };
+
+  /* ---------- Init ---------- */
+  window.syncFromCloud = syncFromCloud;
+  document.querySelector('[data-nav="dashboard"]')?.classList.add('active');
+})();
+</script>
+</body>
+</html>
